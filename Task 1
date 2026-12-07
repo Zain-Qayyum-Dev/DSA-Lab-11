@@ -1,0 +1,77 @@
+// ============================================================
+// Task 1A: Stable Counting Sort (range 1..100)
+// ============================================================
+#include <iostream>
+#include <vector>
+#include <chrono>
+#include <random>
+#include <iomanip>
+using namespace std;
+using namespace std::chrono;
+
+class CountingSort {
+private:
+    vector<int> data;
+    const int MIN_VAL = 1;
+    const int MAX_VAL = 100;
+
+public:
+    // Constructor: generate random integers in [1, 100]
+    CountingSort(int n) {
+        random_device rd;
+        mt19937 gen(rd());
+        uniform_int_distribution<int> dist(MIN_VAL, MAX_VAL);
+        data.resize(n);
+        for (int i = 0; i < n; i++)
+            data[i] = dist(gen);
+    }
+
+    // Stable counting sort using frequency array + cumulative counts + output array
+    vector<int> sort() {
+        int k = MAX_VAL + 1;                 // range: 0..100
+        vector<int> count(k, 0);
+        vector<int> output(data.size());
+
+        // 1) Frequency of each value
+        for (int x : data) count[x]++;
+
+        // 2) Cumulative counts (so count[v] = #elements <= v)
+        for (int i = 1; i < k; i++) count[i] += count[i - 1];
+
+        // 3) Place elements from right to left → STABLE
+        for (int i = (int)data.size() - 1; i >= 0; i--) {
+            output[count[data[i]] - 1] = data[i];
+            count[data[i]]--;
+        }
+        return output;
+    }
+
+    void print(const vector<int>& v, const string& label) {
+        cout << label << " (" << v.size() << " elements): ";
+        int show = min((int)v.size(), 30);   // avoid flooding console
+        for (int i = 0; i < show; i++) cout << v[i] << " ";
+        if ((int)v.size() > show) cout << "...";
+        cout << "\n";
+    }
+
+    void run() {
+        cout << "----- Task 1A: Counting Sort -----\n";
+        print(data, "Original");
+
+        auto start = high_resolution_clock::now();
+        vector<int> sorted = sort();
+        auto stop = high_resolution_clock::now();
+
+        print(sorted, "Sorted  ");
+
+        auto dur = duration_cast<microseconds>(stop - start).count();
+        cout << "Execution time: " << dur << " microseconds ("
+             << fixed << setprecision(4) << dur / 1000.0 << " ms)\n\n";
+    }
+};
+
+int main() {
+    CountingSort cs(1000);
+    cs.run();
+    return 0;
+}
