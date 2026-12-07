@@ -1,0 +1,158 @@
+// ============================================================
+// Task 2: Average Case Complexity Analysis
+// Compares Counting Sort, Radix Sort, Heap Sort on
+// random arrays of sizes 100, 1000, 10000 (values 1..100).
+// Excludes generation / copying / output from the timing.
+// ============================================================
+#include <iostream>
+#include <vector>
+#include <chrono>
+#include <random>
+#include <algorithm>
+#include <iomanip>
+#include <string>
+using namespace std;
+using namespace std::chrono;
+
+// ---------------- Counting Sort ----------------
+class CountingSort {
+public:
+    static void sort(vector<int>& arr, int maxVal) {
+        int k = maxVal + 1;
+        vector<int> count(k, 0);
+        vector<int> output(arr.size());
+
+        for (int x : arr) count[x]++;
+        for (int i = 1; i < k; i++) count[i] += count[i - 1];
+
+        for (int i = (int)arr.size() - 1; i >= 0; i--) {
+            output[count[arr[i]] - 1] = arr[i];
+            count[arr[i]]--;
+        }
+        arr = output;
+    }
+};
+
+// ---------------- Radix Sort ----------------
+class RadixSort {
+    static void countingSortOnDigit(vector<int>& arr, int exp) {
+        const int BASE = 10;
+        int n = arr.size();
+        vector<int> output(n);
+        vector<int> count(BASE, 0);
+
+        for (int i = 0; i < n; i++)
+            count[(arr[i] / exp) % BASE]++;
+        for (int i = 1; i < BASE; i++)
+            count[i] += count[i - 1];
+        for (int i = n - 1; i >= 0; i--) {
+            int d = (arr[i] / exp) % BASE;
+            output[count[d] - 1] = arr[i];
+            count[d]--;
+        }
+        arr = output;
+    }
+
+public:
+    static void sort(vector<int>& arr) {
+        int maxVal = *max_element(arr.begin(), arr.end());
+        for (int exp = 1; maxVal / exp > 0; exp *= 10)
+            countingSortOnDigit(arr, exp);
+    }
+};
+
+// ---------------- Min-Heap + Heap Sort ----------------
+class MinHeap {
+    vector<int> heap;                    // 1-based
+
+    void percolateUp(int i) {
+        while (i > 1 && heap[i] < heap[i / 2]) {
+            swap(heap[i], heap[i / 2]);
+            i /= 2;
+        }
+    }
+
+    void percolateDown(int i) {
+        int n = heap.size() - 1;
+        while (true) {
+            int left = 2 * i, right = 2 * i + 1, smallest = i;
+            if (left  <= n && heap[left]  < heap[smallest]) smallest = left;
+            if (right <= n && heap[right] < heap[smallest]) smallest = right;
+            if (smallest == i) break;
+            swap(heap[i], heap[smallest]);
+            i = smallest;
+        }
+    }
+
+public:
+    MinHeap() { heap.push_back(0); }
+
+    void push(int val) { heap.push_back(val); percolateUp(heap.size() - 1); }
+
+    int pop() {
+        int root = heap[1];
+        heap[1] = heap.back();
+        heap.pop_back();
+        if (heap.size() > 1) percolateDown(1);
+        return root;
+    }
+};
+
+class HeapSort {
+public:
+    static void sort(vector<int>& arr) {
+        MinHeap mh;
+        for (int x : arr) mh.push(x);
+        for (size_t i = 0; i < arr.size(); i++) arr[i] = mh.pop();
+    }
+};
+
+// ---------------- Driver ----------------
+int main() {
+    const vector<int> sizes = {100, 1000, 10000};
+    const int MIN_VAL = 1, MAX_VAL = 100;
+
+    random_device rd;
+    mt19937 gen(rd());
+    uniform_int_distribution<int> dist(MIN_VAL, MAX_VAL);
+
+    cout << "===== Task 2: Average Case Complexity Analysis =====\n";
+    cout << "Value range: 1..100 (random input)\n\n";
+
+    cout << left << setw(10) << "Size"
+         << setw(20) << "CountingSort(us)"
+         << setw(20) << "RadixSort(us)"
+         << setw(20) << "HeapSort(us)" << "\n";
+    cout << string(70, '-') << "\n";
+
+    for (int n : sizes) {
+        // Generate ONE random array, then use copies for each algorithm
+        vector<int> base(n);
+        for (int i = 0; i < n; i++) base[i] = dist(gen);
+
+        vector<int> a1 = base, a2 = base, a3 = base;
+
+        auto t1 = high_resolution_clock::now();
+        CountingSort::sort(a1, MAX_VAL);
+        auto t2 = high_resolution_clock::now();
+        RadixSort::sort(a2);
+        auto t3 = high_resolution_clock::now();
+        HeapSort::sort(a3);
+        auto t4 = high_resolution_clock::now();
+
+        long long cUs = duration_cast<microseconds>(t2 - t1).count();
+        long long rUs = duration_cast<microseconds>(t3 - t2).count();
+        long long hUs = duration_cast<microseconds>(t4 - t3).count();
+
+        cout << left << setw(10) << n
+             << setw(20) << cUs
+             << setw(20) << rUs
+             << setw(20) << hUs << "\n";
+
+        // Optional: verify all three agree
+        if (!(a1 == a2 && a2 == a3))
+            cout << "  [WARNING] sorted outputs differ!\n";
+    }
+    cout << "\n(Times exclude input generation, copying and output.)\n";
+    return 0;
+}
